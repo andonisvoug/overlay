@@ -66,33 +66,37 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbzRCisHxcmZhCY998S4unG7rO
   var EVERY = Math.max(2, +q.every || 3) * 1000, cbn = 0, last = '', fails = 0, mode = '';
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function dots(n){ var h=''; for (var i=0;i<2;i++) h += '<i'+(i<n?' class="on"':'')+'></i>'; return h; }
+  var FR = false;
+  function dots(n){ if (FR) return ''; var h=''; for (var i=0;i<2;i++) h += '<i'+(i<n?' class="on"':'')+'></i>'; return h; }
   function row(o, s){
     var a = s==='A', win = o.done && (a ? o.sa>o.sb : o.sb>o.sa);
     return '<div class="row'+(o.act===s && !o.done?' act':'')+(win?' win':'')+'"><span class="ar">▶</span><span class="n">'+esc(a?o.a:o.b)+'</span>'+
       '<span class="dots">'+dots(a?o.sa:o.sb)+'</span><span class="pts">'+(a?o.pa:o.pb)+'<small>/'+(a?o.ta:o.tb)+'</small></span></div>';
   }
   function drawBar(o){
+    FR = !!o.fr;
     function pl(s){
       var a = s==='A', win = o.done && (a ? o.sa>o.sb : o.sb>o.sa);
       var nm = '<span class="nm">'+esc(a?o.a:o.b)+'</span>', d = '<span class="dots">'+dots(a?o.sa:o.sb)+'</span>', ar = '<span class="ar">▶</span>';
       return '<div class="pl'+(o.act===s && !o.done?' act':'')+(win?' win':'')+'">'+(a ? ar+nm+d : d+nm+ar)+'</div>';
     }
-    var inf = o.done ? '<span><b>Τέλος</b></span>' : (o.set ? '<span>Σετ <b>'+o.set+'</b></span><span>Ιστ. <b>'+o.inn+'</b>/'+o.lim+'</span>'+(o.run?'<span class="run">Στεκιά <b>'+o.run+'</b></span>':'') : '<span>Διάλειμμα</span>');
+    var inf = o.done ? '<span><b>Τέλος</b></span>' : (o.set ? setLbl(o)+'<span>'+esc(o.iw||'Ιστ.')+' <b>'+o.inn+'</b>'+(o.lim?'/'+o.lim:'')+'</span>'+(o.run1?'<span id="ovclk"></span>':'')+(o.run?'<span class="run">Σερί <b>'+o.run+'</b></span>':'') : '<span>'+(o.fr?'Έναρξη':'Διάλειμμα')+'</span>');
     bug.innerHTML = '<div class="sl"><div class="lg"><img src="'+LOGO+'" alt=""><i></i>LIVE</div>'+pl('A')+
       '<div class="sc">'+o.pa+'<small>/'+o.ta+'</small><em>–</em>'+o.pb+'<small>/'+o.tb+'</small></div>'+pl('B')+'<div class="inf">'+inf+'</div></div>';
-    bug.classList.add('on');
+    bug.classList.add('on'); tclock();
   }
+  function setLbl(o){ return o.fr ? '<span>'+(o.tbk ? '<b>Παράταση</b> · ' : '')+'στους <b>'+o.ta+'</b></span>' : '<span>Σετ <b>'+o.set+'</b></span>'; }
   function draw(o){
     if (!o){ bug.classList.remove('on'); return; }
+    FR = !!o.fr;
     if (BAR) return drawBar(o);
-    var ft = o.done ? '<span><b>Τέλος αγώνα</b> · Σετ <b>'+o.sa+'–'+o.sb+'</b></span>'
-      : (o.set ? '<span>Σετ <b>'+o.set+'</b></span><span>Ιστορίες <b>'+o.inn+'</b>/'+o.lim+'</span>' + (o.fin?'<span class="run">Ισοφάριση</span>':'') + (o.run?'<span class="run">Στεκιά <b>'+o.run+'</b></span>':'')
-               : '<span>Ανάμεσα στα σετ · <b>'+o.sa+'–'+o.sb+'</b></span>');
+    var ft = o.done ? '<span><b>Τέλος αγώνα</b>'+(o.fr ? '' : ' · Σετ <b>'+o.sa+'–'+o.sb+'</b>')+'</span>'
+      : (o.set ? setLbl(o)+'<span>'+esc(o.iw||'Ιστ.')+' <b>'+o.inn+'</b>'+(o.lim?'/'+o.lim:'')+'</span>'+(o.run1?'<span id="ovclk"></span>':'') + (o.fin?'<span class="run">Τελευταία στεκιά</span>':'') + (o.run?'<span class="run">Σερί <b>'+o.run+'</b></span>':'')
+               : (o.fr ? '<span>Έναρξη αγώνα</span>' : '<span>Ανάμεσα στα σετ · <b>'+o.sa+'–'+o.sb+'</b></span>'));
     (o.prev||[]).forEach(function(x,i){ ft += '<span>Σ'+(i+1)+' '+x+'</span>'; });
     bug.innerHTML = '<div class="card"><div class="top"><img src="'+LOGO+'" alt=""><span class="t">'+esc(o.title||'3-Cushion Chania')+(o.no?' · Αγ. '+esc(o.no):'')+'</span><span class="lv"><i></i>LIVE</span></div>'+
       row(o,'A')+row(o,'B')+'<div class="ft">'+ft+'</div></div>';
-    bug.classList.add('on');
+    bug.classList.add('on'); tclock();
   }
   function pick(list){
     if (!list || !list.length) return null;
@@ -100,16 +104,22 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbzRCisHxcmZhCY998S4unG7rO
     if (q.table){ for (var j=0;j<list.length;j++) if (String(list[j].table||'')===q.table) return list[j]; }
     return list.slice().sort(function(x,y){ return (y.upd||0)-(x.upd||0); })[0];
   }
+  var TK = null;
+  function tclock(){ var e = document.getElementById('ovclk'); if (!e || !TK) return; var add = TK.run ? (Date.now()-TK.at)/1000 : 0;
+    e.textContent = '⏱ ' + fmt(TK.sel + add); }
+  function fmt(s){ s = Math.max(0, Math.round(s)); var h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; function z(n){ return ('0'+n).slice(-2); } return h ? h+':'+z(m)+':'+z(x) : m+':'+z(x); }
+  setInterval(tclock, 1000);
   function got(d){
     if (!q.debug) msg.style.display='none'; fails = 0;
     var o = pick(d && d.live), key = JSON.stringify(o);
+    if (o && o.sel != null){ var lag = (d.now && o.upd) ? Math.max(0, (d.now - o.upd)/1000) : 0; TK = { sel: (o.run1 ? o.sel + lag : o.sel), run: !!o.run1 && !o.done, at: Date.now() }; } else TK = null;
     if (key !== last){ last = key; draw(o); }
   }
   function poll(){
     if (q.demo || !/^https?:\/\//.test(url)){
       if (!q.demo){ msg.textContent = 'Overlay: paste the app link into APP_URL'; msg.style.display='block'; return; }
       var t = Math.floor(Date.now()/3000)%6;
-      return got({live:[{id:'W2-1',no:7,title:'3-Cushion Chania',a:'ΠΕΤΡΟΥΛΑΚΗΣ Κ.',b:'ΜΑΡΚΟΥΛΑΚΗΣ Ν.',pa:8+t,pb:11,ta:15,tb:15,sa:0,sb:1,set:2,inn:14+t,lim:35,act:'A',run:t,prev:['11–15'],upd:1}]});
+      return got({live:[{id:'W2-1',no:7,title:'3-Cushion Chania',a:'ΠΕΤΡΟΥΛΑΚΗΣ Κ.',b:'ΜΑΡΚΟΥΛΑΚΗΣ Ν.',pa:8+t,pb:11,ta:15,tb:15,sa:0,sb:1,set:2,inn:14+t,lim:35,act:'A',run:t,prev:['11–15'],upd:1,sel:600+t*3,run1:true}]});
     }
     var base = url + (url.indexOf('?')<0?'?':'&') + 'api=live&_=' + Date.now();
     if (mode === 'fetch') return viaFetch(base);
